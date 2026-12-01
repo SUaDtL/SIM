@@ -78,16 +78,30 @@
   max-width: min(26rem, 40cqw);
 }
 
-.map-toolbar .map-proposals {
+.map-area > .map-proposals {
+  grid-area: 2 / 1;
+  align-self: start;
+  justify-self: end;
+  z-index: 4;
+  max-inline-size: min(24rem, calc(100% - 16px));
   min-width: 0;
-  max-width: 100%;
+  margin: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
   color: var(--ink);
 }
 .map-proposals > summary {
-  width: fit-content;
+  padding: 7px 10px;
   color: var(--accent);
 }
-.map-proposals ul {
+.map-proposal-list {
+  max-block-size: min(14rem, max(2.5rem, calc(34cqh - 2.5rem)));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 10px 8px;
+}
+.map-proposal-list ul {
   display: grid;
   gap: 3px;
   margin: 8px 0;
@@ -97,6 +111,7 @@
 .map-proposal-paging {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -378,6 +393,27 @@
     bottom: 0;
     justify-self: end;
     margin-inline-start: auto;
+  }
+}
+@media (max-height: 500px) {
+  .map-area > .map-toolbar {
+    max-height: min(4rem, 15dvh);
+  }
+  .map-key {
+    max-height: min(3rem, 12dvh);
+  }
+  .map-area > :is(.map-toolbar, .map-key) {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .map-toolbar :is(.map-layout-panel, .map-explore-panel, .map-capture-panel)[open] > .map-command-list,
+  .map-toolbar .map-filter-panel[open] > .map-tools {
+    position: fixed;
+    inset: auto 12px 12px;
+    width: auto;
+    min-width: 0;
+    max-height: 55dvh;
+    overflow-y: auto;
   }
 }
 @media (max-width: 768px), (max-height: 400px) {

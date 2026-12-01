@@ -218,7 +218,22 @@ for (const replacement of ["Open", "demo"] as const) {
   });
 }
 
-test("PR29 a frozen old-session PNG retains its output without reporting as the new session", async ({ page }) => {
+test("PR29 a frozen old-session PNG retains its output without reporting as the new session", async ({
+  page,
+}, info) => {
+  // Compare two actual captures with the same software rasterization even under browser load.
+  await page.addInitScript(() => {
+    const prototype = HTMLCanvasElement.prototype;
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    const getContext = prototype.getContext;
+    prototype.getContext = function (
+      this: HTMLCanvasElement,
+      kind: string,
+      options?: CanvasRenderingContext2DSettings,
+    ) {
+      return getContext.call(this, kind, kind === "2d" ? { ...options, willReadFrequently: true } : options);
+    } as typeof getContext;
+  });
   await openDatasetFile(page, arrangement, "demo-arrangement.sqlite");
   await showMap(page);
   const referencePending = page.waitForEvent("download");
@@ -290,7 +305,12 @@ test("PR29 a frozen old-session PNG retains its output without reporting as the 
   await expect(page.getByTestId("map-export-status")).toHaveText("");
   const frozen = await frozenPending;
   expect(frozen.suggestedFilename()).toBe(reference.suggestedFilename());
-  expect(readFileSync(await frozen.path())).toEqual(referenceBytes);
+  const frozenBytes = readFileSync(await frozen.path());
+  if (!frozenBytes.equals(referenceBytes)) {
+    writeFileSync(info.outputPath("pr29-reference.png"), referenceBytes);
+    writeFileSync(info.outputPath("pr29-frozen.png"), frozenBytes);
+  }
+  expect(await sha256(frozenBytes)).toBe(await sha256(referenceBytes));
   expect(downloads).toBe(1);
   await expect(page.getByTestId("map-area")).toHaveAttribute("aria-busy", "false");
   const replacement = await savedSnapshot(page);

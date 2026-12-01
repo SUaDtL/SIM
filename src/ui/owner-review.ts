@@ -153,30 +153,61 @@ export function openReviewIssuance(
       body.querySelector<HTMLButtonElement>(".preview-team")?.focus();
     });
     const names = new Map(base.references.map((record) => [record.id, record.label]));
-    const list = el(
-      "ul",
-      { class: "workflow-list" },
-      ...base.services.map((row) =>
-        el(
-          "li",
-          {},
-          el("p", {}, `${row.label} · ${row.roles.join(", ")}`),
-          el(
-            "details",
-            {},
-            el("summary", {}, "Fields included in review"),
+    const serviceQuery = el("input", { type: "search" });
+    const list = el("ul", { class: "workflow-list owner-review-services" });
+    const status = el("p", { role: "status", class: "hint" });
+    const pageSize = 12;
+    let start = 0;
+    const previous = button("Previous services", () => {
+      start -= pageSize;
+      renderServices();
+      focusPagingControl(previous, next);
+    });
+    const next = button("Next services", () => {
+      start += pageSize;
+      renderServices();
+      focusPagingControl(next, previous);
+    });
+    const paging = el("div", { class: "actions" }, previous, next);
+    function renderServices(): void {
+      const needle = serviceQuery.value.trim().toLowerCase();
+      const matches = base.services.filter(({ label }) => label.toLowerCase().includes(needle));
+      const end = Math.min(start + pageSize, matches.length);
+      status.textContent = matches.length
+        ? `${String(start + 1)}–${String(end)} of ${String(matches.length)} matching services`
+        : "No services match your search.";
+      list.replaceChildren(
+        ...matches
+          .slice(start, end)
+          .map((row) =>
             el(
-              "dl",
+              "li",
               {},
-              ...Object.entries(row.fields).flatMap(([field, value]) => [
-                el("dt", {}, field),
-                el("dd", {}, value === null ? "Not recorded" : (names.get(value) ?? value)),
-              ]),
+              el(
+                "details",
+                {},
+                el("summary", {}, el("span", {}, `${row.label} · ${row.roles.join(", ")}`)),
+                el(
+                  "dl",
+                  {},
+                  ...Object.entries(row.fields).flatMap(([field, value]) => [
+                    el("dt", {}, field),
+                    el("dd", {}, value === null ? "Not recorded" : (names.get(value) ?? value)),
+                  ]),
+                ),
+              ),
             ),
           ),
-        ),
-      ),
-    );
+      );
+      paging.hidden = matches.length <= pageSize;
+      previous.disabled = start === 0;
+      next.disabled = end === matches.length;
+    }
+    serviceQuery.addEventListener("input", () => {
+      start = 0;
+      renderServices();
+    });
+    renderServices();
     const boundaries = el(
       "details",
       {},
@@ -224,16 +255,22 @@ export function openReviewIssuance(
     body.replaceChildren(
       el("h3", {}, base.team),
       el("p", {}, bannerText(base.marking, base.caveat)),
+      el("p", {}, `${String(base.services.length)} ${base.services.length === 1 ? "service" : "services"} in scope.`),
+      el("div", { class: "actions" }, create),
       el(
         "p",
         {},
-        `${String(base.services.length)} ${base.services.length === 1 ? "service" : "services"} in scope. The package includes service descriptions, shared assignments and support notes. Related dependencies include endpoint labels only.`,
+        "The package includes service descriptions, shared assignments and support notes. Related dependencies include endpoint labels only.",
       ),
+      ...(base.services.length > 1
+        ? [el("label", { class: "assessment-field" }, "Find services in scope", serviceQuery), status]
+        : []),
       list,
+      paging,
       boundaries,
       ...(notes ? [notes] : []),
-      el("div", { class: "actions" }, create),
     );
+    panel.body.scrollTop = 0;
   }
   updateTeams();
   instructions();

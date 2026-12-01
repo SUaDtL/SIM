@@ -351,7 +351,8 @@ async function decodedImage(page: Page, info: TestInfo, path: string, kind: "PNG
       const canvas = document.createElement("canvas");
       canvas.width = image.naturalWidth;
       canvas.height = image.naturalHeight;
-      const context = canvas.getContext("2d");
+      // Request software readback for repeatable rasterization of the SVG exports.
+      const context = canvas.getContext("2d", { willReadFrequently: mime === "image/svg+xml" });
       if (!context) throw new Error("No image decoder canvas");
       context.drawImage(image, 0, 0);
       const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;

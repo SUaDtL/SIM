@@ -9,9 +9,17 @@ export interface ScopedService {
   readonly consumers: readonly string[];
 }
 
-export interface RecordedConnection {
-  readonly consumer: ScopedService;
-  readonly provider: ScopedService;
+export interface PathLink<Service = { readonly id: string }> {
+  readonly consumer: Service;
+  readonly provider: Service;
+}
+
+export interface DecisionPathScope {
+  readonly recorded: readonly PathLink[];
+  readonly hiddenFoundational: readonly PathLink[];
+}
+
+export interface RecordedConnection extends PathLink<ScopedService> {
   readonly route: string;
   readonly cds: string | null;
 }
@@ -67,14 +75,14 @@ export function dependencyMatrix(connections: readonly RecordedConnection[]) {
   return matrix;
 }
 
-export function recordedPaths(
-  edges: readonly RecordedConnection[],
-  subject: ScopedService,
+export function recordedPaths<Service extends { readonly id: string }>(
+  edges: readonly PathLink<Service>[],
+  subject: Service,
   direction: "upstream" | "downstream",
   depth: number,
 ) {
   const maxResults = 500;
-  const neighbors = new Map<string, ScopedService[]>();
+  const neighbors = new Map<string, Service[]>();
   for (const edge of edges) {
     const [from, to] = direction === "upstream" ? [edge.consumer, edge.provider] : [edge.provider, edge.consumer];
     const linked = neighbors.get(from.id) ?? [];
@@ -82,8 +90,9 @@ export function recordedPaths(
     neighbors.set(from.id, linked);
   }
   const visited = new Set([subject.id]);
-  const queue: { service: ScopedService; path: ScopedService[] }[] = [{ service: subject, path: [subject] }];
+  const queue: { service: Service; path: Service[] }[] = [{ service: subject, path: [subject] }];
   let truncated = false;
+  let capped = false;
   for (let cursor = 0; cursor < queue.length; cursor++) {
     const row = queue[cursor];
     if (!row) break;
@@ -91,11 +100,12 @@ export function recordedPaths(
       if (visited.has(linked.id)) continue;
       if (row.path.length > depth || queue.length > maxResults) {
         truncated = true;
+        capped ||= row.path.length <= depth;
         continue;
       }
       visited.add(linked.id);
       queue.push({ service: linked, path: [...row.path, linked] });
     }
   }
-  return { paths: queue.slice(1), truncated };
+  return { paths: queue.slice(1), truncated, capped };
 }

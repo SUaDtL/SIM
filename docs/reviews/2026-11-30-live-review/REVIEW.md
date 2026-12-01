@@ -15,6 +15,7 @@ Observed: select Chat (Enterprise) in the fictional demo. Its Connections list r
 Impact: a modernization analyst may mistake hidden relationships for absent records.
 
 Acceptance:
+
 - Distinguish no recorded relationships from no relationships in current scope.
 - Display active exclusions and a direct action to reveal excluded relationships.
 - Regression fixture with two foundational providers: hidden scope reports zero visible and two excluded; enabled scope shows both.
@@ -26,6 +27,7 @@ Acceptance:
 Observed at 1363 × 936 desktop viewport: choose Compare: Shared planning hub, expand “3 proposed changes across the scenario”, then Fit map. Drawing area measured 170 CSS px high expanded versus 350 collapsed. An earlier measurement of the map region was approximately 195 px; region and drawing area are different measures. Comparison shows 92 recorded / 91 proposed services and 93 representations. Collapsing the list is a workaround.
 
 Acceptance:
+
 - Use a bounded, independently scrolling change list, drawer or other compact arrangement.
 - Keep the map and its controls usable when the list is expanded; proposed regression target: at least 300 CSS px drawing height at the observed viewport.
 - Retain change selection, keyboard access, map fit, legend and comparison semantics.
@@ -36,6 +38,7 @@ Acceptance:
 Observed: Assessment > Prepare owner review; select the team scope with 74 services. The primary Prepare and save review base action was more than 7,600 CSS px down the page, after service cards (C49). The action was reachable via scrolling/automation; this is not a proven inaccessible button.
 
 Acceptance:
+
 - Keep the primary action and scope summary reachable without traversing all cards.
 - Provide compact service inventory with progressive disclosure and search/filter if appropriate.
 - Test 0, 1, 74 and larger bounded fixture counts, keyboard traversal and short viewport.
@@ -46,6 +49,7 @@ Acceptance:
 Observed: in Compare, close inspector; switch View to As-Is. Inspector returns (C30). Existing selection may be retained, but panel visibility is not respected.
 
 Acceptance:
+
 - Preserve explicit closed/open preference across As-Is, To-Be and Compare transitions.
 - Retain valid selection without forcing the inspector open.
 - Explicit record selection or Edit may open it; document this behavior and test stale selection.
@@ -60,22 +64,22 @@ Acceptance:
 
 ## Coverage and evidence ledger
 
-| Journey | Status | Evidence / limit |
-| --- | --- | --- |
-| Empty dataset and network creation | Verified | Required-field check and synthetic network creation |
-| Service creation with inline organization | Verified | Network context retained; Create and use exercised |
-| Draft cancellation and record editing | Verified | Discard, apply, Undo and Redo; Unicode text retained |
-| Demo map search and dependency trace | Verified | 7 networks, 92 services, 112 dependencies; selected record readable |
-| Decision view scope | Verified finding | C22–C23; hidden versus visible foundational links |
-| Scenario comparison and proposal | Exercised | Reversible retirement proposal and Undo; geometry finding |
-| Inspector state | Verified finding | C30 |
-| Saved views | Verified in session | C39–C42; named view inventory and restoration; persistence across reload not established |
-| Assessment HTML and inventory JSON | Verified at content level | Downloads succeeded; tested scope/records checked; independent active runtime not claimed |
-| Owner review | Partial | C47–C50; long preview; saved-base gate preserved; full distribution blocked |
-| Native dataset save/reopen | Blocked | Browser native dialog/file save limitations; not attributed to application |
-| CSV import | Partial | C64–C66; template downloaded; final import result unavailable |
-| Accessibility | Partial | Keyboard checks only; no conformance claim |
-| Mobile and performance | Not established | Viewport control timeout; no comparable repeated timings |
+| Journey                                   | Status                    | Evidence / limit                                                                          |
+| ----------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------- |
+| Empty dataset and network creation        | Verified                  | Required-field check and synthetic network creation                                       |
+| Service creation with inline organization | Verified                  | Network context retained; Create and use exercised                                        |
+| Draft cancellation and record editing     | Verified                  | Discard, apply, Undo and Redo; Unicode text retained                                      |
+| Demo map search and dependency trace      | Verified                  | 7 networks, 92 services, 112 dependencies; selected record readable                       |
+| Decision view scope                       | Verified finding          | C22–C23; hidden versus visible foundational links                                         |
+| Scenario comparison and proposal          | Exercised                 | Reversible retirement proposal and Undo; geometry finding                                 |
+| Inspector state                           | Verified finding          | C30                                                                                       |
+| Saved views                               | Verified in session       | C39–C42; named view inventory and restoration; persistence across reload not established  |
+| Assessment HTML and inventory JSON        | Verified at content level | Downloads succeeded; tested scope/records checked; independent active runtime not claimed |
+| Owner review                              | Partial                   | C47–C50; long preview; saved-base gate preserved; full distribution blocked               |
+| Native dataset save/reopen                | Blocked                   | Browser native dialog/file save limitations; not attributed to application                |
+| CSV import                                | Partial                   | C64–C66; template downloaded; final import result unavailable                             |
+| Accessibility                             | Partial                   | Keyboard checks only; no conformance claim                                                |
+| Mobile and performance                    | Not established           | Viewport control timeout; no comparable repeated timings                                  |
 
 Evidence checkpoint IDs identify session observations, not attached raw trace files. This document retains the observed values and reproduction steps; raw screenshots and download bytes are not included in this PR.
 
