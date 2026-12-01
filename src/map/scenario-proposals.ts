@@ -38,7 +38,8 @@ export function scenarioProposals(
     { "aria-label": "Next proposed changes" },
   );
   const paging = el("div", { class: "map-proposal-paging" }, previous, range, next);
-  const element = el("details", { class: "map-proposals" }, title, list, paging);
+  const body = el("div", { class: "map-proposal-list" }, list, paging);
+  const element = el("details", { class: "map-proposals" }, title, body);
   function renderPage(): void {
     if (!element.open) return;
     if (!changes.length) {
@@ -72,6 +73,7 @@ export function scenarioProposals(
   element.addEventListener("toggle", renderPage);
   return {
     element,
+    body,
     capture(): ProposalListState {
       const active = document.activeElement;
       return {

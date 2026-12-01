@@ -1,4 +1,11 @@
-import { decisionData, dependencyMatrix, recordedPaths, type ScopedService } from "../assessment/decision-views";
+import {
+  decisionData,
+  dependencyMatrix,
+  recordedPaths,
+  type DecisionPathScope,
+  type PathLink,
+  type ScopedService,
+} from "../assessment/decision-views";
 import type { AssessmentOutput } from "../assessment/output";
 import { button, el, focusPagingControl, option } from "./dom";
 import { assessmentOpener, assessmentPanel } from "./assessment-panel";
@@ -19,6 +26,7 @@ export interface DecisionPosition extends ListPosition {
   readonly subjectId: string | null;
   readonly direction: "upstream" | "downstream";
   readonly depth: number;
+  readonly includeFoundational: boolean;
   readonly parent: ListPosition | null;
 }
 
@@ -27,6 +35,7 @@ export function openDecisionViews(
   inspect: (service: ScopedService, position: DecisionPosition, leave: () => void) => void,
   previous?: DecisionPosition,
   scopeNotes: readonly string[] = [],
+  pathScopes: ReadonlyMap<string, DecisionPathScope> = new Map(),
 ): HTMLDialogElement {
   const origin = assessmentOpener();
   const heading = el("h2", { id: "decision-views-heading", tabindex: "-1" }, "Decision views");
@@ -40,12 +49,22 @@ export function openDecisionViews(
   );
   const sections = output.inventories.map((section) => {
     const data = decisionData(section);
+    const pathScope = pathScopes.get(section.view);
+    const byId = new Map(data.services.map((service) => [service.id, service]));
+    const hiddenFoundational: PathLink<ScopedService>[] = [];
+    for (const link of pathScope?.hiddenFoundational ?? []) {
+      const consumer = byId.get(link.consumer.id);
+      const provider = byId.get(link.provider.id);
+      if (consumer && provider) hiddenFoundational.push({ consumer, provider });
+    }
     const matrix = dependencyMatrix(data.connections);
     const maxPairCount = Array.from(matrix.values()).reduce((max, edges) => Math.max(max, edges.length), 1);
     return {
       view: section.view,
       totals: section.totals,
       ...data,
+      pathScope,
+      hiddenFoundational,
       matrix,
       maxPairCount,
       networks: (section.tables["Networks"] ?? []).map((row) => String(row["name"])).sort((a, b) => a.localeCompare(b)),
@@ -65,6 +84,7 @@ export function openDecisionViews(
   let subjectId = previous?.subjectId ?? null;
   let direction = previous?.direction ?? "upstream";
   let depth = previous?.depth ?? 1;
+  let includeFoundational = previous?.includeFoundational ?? false;
   let parent = previous?.parent ?? null;
   let inspecting = false;
   if (previous) {
@@ -139,6 +159,7 @@ export function openDecisionViews(
           subjectId,
           direction,
           depth,
+          includeFoundational,
           parent,
         };
         inspect(service, state, () => {
@@ -438,7 +459,19 @@ export function openDecisionViews(
     prompt.textContent =
       "Follow one recorded path per service. The records describe dependencies; connectivity and outages are unverified.";
     query.placeholder = "Search reachable services";
-    const paths = recordedPaths(data.connections, subject, direction, depth);
+    const pathsOnlyInMap = recordedPaths(data.connections, subject, direction, depth);
+    const withFoundational = data.hiddenFoundational.length
+      ? recordedPaths([...data.connections, ...data.hiddenFoundational], subject, direction, depth)
+      : pathsOnlyInMap;
+    const paths = includeFoundational ? withFoundational : pathsOnlyInMap;
+    const visible = new Set(paths.paths.map(({ service }) => service.id));
+    const recorded =
+      data.pathScope && !paths.capped ? recordedPaths(data.pathScope.recorded, subject, direction, depth) : undefined;
+    const excluded = recorded?.paths.filter(({ service }) => !visible.has(service.id)).length ?? 0;
+    const mapPathLengths = new Map(pathsOnlyInMap.paths.map(({ service, path }) => [service.id, path.length]));
+    const canReveal =
+      withFoundational.paths.some(({ service, path }) => path.length < (mapPathLengths.get(service.id) ?? Infinity)) ||
+      (withFoundational.truncated && !pathsOnlyInMap.truncated);
     const shown = paged(
       paths.paths.filter(({ service }) => matches(service.label)),
       "reachable services",
@@ -475,6 +508,30 @@ export function openDecisionViews(
         { class: "decision-route-status" },
         `${String(depth)} hop${depth === 1 ? "" : "s"} · ${String(paths.paths.length)} reachable service${paths.paths.length === 1 ? "" : "s"} in scope`,
       ),
+      ...(excluded
+        ? [
+            el(
+              "p",
+              {},
+              `${recorded?.capped ? "At least " : ""}${String(excluded)} reachable service${excluded === 1 ? "" : "s"} excluded by the current scope.`,
+            ),
+          ]
+        : []),
+      ...(canReveal || (includeFoundational && data.hiddenFoundational.length)
+        ? [
+            el(
+              "p",
+              { class: "decision-path-tools" },
+              button(includeFoundational ? "Hide foundational links" : "Show foundational links", () => {
+                includeFoundational = !includeFoundational;
+                page = 0;
+                render();
+                content.querySelector<HTMLElement>("h3")?.focus();
+              }),
+              " Applies to dependency paths in this dialog.",
+            ),
+          ]
+        : []),
       ...(paths.truncated
         ? [el("p", {}, "Additional paths lie beyond the current depth or the 500-service result limit.")]
         : []),
@@ -497,7 +554,13 @@ export function openDecisionViews(
               ),
             ),
           )
-        : empty(needle ? "No reachable services match your search." : "No services recorded in this direction."),
+        : empty(
+            paths.paths.length
+              ? "No reachable services match your search."
+              : excluded
+                ? "No reachable services in the current scope."
+                : "No services recorded in this direction.",
+          ),
     );
   }
   for (const control of [mode, projection])

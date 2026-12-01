@@ -9,6 +9,7 @@ import { BANNER_COLORS } from "../map/export";
 import reportStyles from "./report.css?raw";
 import type { AssessmentMapView } from "../map/map-view";
 import { applyScenario, dependencyKey, serviceOrigin, type ProjectedSnapshot } from "../scenario/scenario";
+import type { DecisionPathScope, PathLink } from "./decision-views";
 
 const MAX_ROWS = 100_000;
 const MAX_OUTPUT_BYTES = 25 * 1024 * 1024;
@@ -47,6 +48,7 @@ export function freezeAssessment(
   source: Pick<AssessmentOutput, "generated" | "schema" | "fileState" | "build">,
   mapView?: AssessmentMapView,
   includeNotes = false,
+  pathScopes?: Map<string, DecisionPathScope>,
 ): AssessmentOutput {
   const snapshot = repo.snapshot();
   const notes = includeNotes ? repo.listAssessmentNotes() : [];
@@ -96,13 +98,27 @@ export function freezeAssessment(
     const applicationIds = new Set(selected.map((row) => row.applicationId));
     const selectedCds = data.cds.filter((row) => full || visible?.has(nodeId("cds", row.id)));
     const allowedCds = new Set(selectedCds.map((row) => row.id));
+    const visibleEndpoints = (row: Snapshot["dependencies"][number]): boolean =>
+      serviceIds.has(row.consumerServiceId) &&
+      serviceIds.has(row.providerServiceId) &&
+      (row.viaCdsId === null || allowedCds.has(row.viaCdsId));
     const dependencies = data.dependencies.filter(
-      (row) =>
-        serviceIds.has(row.consumerServiceId) &&
-        serviceIds.has(row.providerServiceId) &&
-        (full || mapView.visibleDependencies.has(dependencyKey(row))) &&
-        (row.viaCdsId === null || allowedCds.has(row.viaCdsId)),
+      (row) => visibleEndpoints(row) && (full || mapView.visibleDependencies.has(dependencyKey(row))),
     );
+    if (pathScopes && mapView && dependencies.length < data.dependencies.length) {
+      const recorded: PathLink[] = [];
+      const hiddenFoundational: PathLink[] = [];
+      for (const row of data.dependencies) {
+        const link = {
+          consumer: { id: serviceRef(row.consumerServiceId) },
+          provider: { id: serviceRef(row.providerServiceId) },
+        };
+        recorded.push(link);
+        if (visibleEndpoints(row) && mapView.hiddenFoundationalDependencies?.has(dependencyKey(row)))
+          hiddenFoundational.push(link);
+      }
+      pathScopes.set(view, { recorded, hiddenFoundational });
+    }
     const byService = new Map(selected.map((service) => [service.id, service]));
     const qualified = (id: number): string => {
       const service = byService.get(id);

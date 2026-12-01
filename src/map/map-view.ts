@@ -125,7 +125,7 @@ export interface MapView {
   restoreView(state: MapViewState): void;
   captureViewpoint(): Viewpoint;
   restoreViewpoint(view: Viewpoint): boolean;
-  assessmentView(includeMap: boolean): AssessmentMapView;
+  assessmentView(includeMap: boolean, includePathScope?: boolean): AssessmentMapView;
   reveal(entity: MapEntity, id: number): void;
   /** Select a focus subject without changing the viewport or the current map question. */
   select(entity: MapEntity, id: number): void;
@@ -137,6 +137,7 @@ export interface AssessmentMapView {
   readonly snapshot: Snapshot;
   readonly visibleNodes: ReadonlySet<string>;
   readonly visibleDependencies: ReadonlySet<string>;
+  readonly hiddenFoundationalDependencies?: ReadonlySet<string>;
   readonly svg: string | null;
 }
 
@@ -475,7 +476,7 @@ export function createMapView(ctx: MapViewContext): MapView {
   if (filterOptions) addLocalClose(filtersPanel, filterOptions, "Close filters");
   addLocalClose(layoutPanel, layoutOptions, "Close layout");
   addLocalClose(capturePanel, captureOptions, "Close capture options");
-  addLocalClose(proposals.element, proposals.element, "Close proposed changes");
+  addLocalClose(proposals.element, proposals.body, "Close proposed changes");
   const readingNotes = legend.querySelector("details");
   if (readingNotes) addLocalClose(readingNotes, readingNotes, "Close map reading notes");
   const toolbar = el(
@@ -503,7 +504,6 @@ export function createMapView(ctx: MapViewContext): MapView {
       el("div", { class: "map-capture-tools" }, exportPng, capturePanel),
     ),
     metrics,
-    proposals.element,
   );
   const element = el(
     "section",
@@ -511,6 +511,7 @@ export function createMapView(ctx: MapViewContext): MapView {
     toolbar,
     findResults,
     canvas,
+    proposals.element,
     empty,
     summary,
     el(
@@ -2180,7 +2181,7 @@ export function createMapView(ctx: MapViewContext): MapView {
     return resolved.resized;
   }
 
-  function assessmentView(includeMap: boolean): AssessmentMapView {
+  function assessmentView(includeMap: boolean, includePathScope = false): AssessmentMapView {
     if (snapshot === null) throw new Error("The map is unavailable.");
     const visibleNodes = new Set(cy.nodes(":visible").map((node) => node.id()));
     const edges = new Set(cy.edges(":visible").map((edge) => edge.id()));
@@ -2197,7 +2198,26 @@ export function createMapView(ctx: MapViewContext): MapView {
         frame,
       );
     }
-    return { view: { ...view }, snapshot, visibleNodes, visibleDependencies, svg, scopeNotes };
+    const scope = { view: { ...view }, snapshot, visibleNodes, visibleDependencies, svg, scopeNotes };
+    if (!includePathScope) return scope;
+
+    const hiddenFoundationalDependencies = new Set<string>();
+    const blocked = new Set<string>();
+    for (const { data } of graph.edges) {
+      if (!data.foundational || visibleDependencies.has(data.dependency)) continue;
+      const edge = cy.getElementById(data.id);
+      if (
+        edge.hasClass("hidden") &&
+        !edge.hasClass("filtered") &&
+        visibleNodes.has(data.source) &&
+        visibleNodes.has(data.target)
+      )
+        hiddenFoundationalDependencies.add(data.dependency);
+      else blocked.add(data.dependency);
+    }
+    // Both drawable segments of a CDS dependency must be available in this scope.
+    for (const key of blocked) hiddenFoundationalDependencies.delete(key);
+    return { ...scope, hiddenFoundationalDependencies };
   }
   function reveal(entity: MapEntity, id: number): void {
     pendingVisibleNode = null;

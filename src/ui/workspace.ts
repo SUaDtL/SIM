@@ -7,6 +7,7 @@ import { openAtlasFind, type FindRecord } from "./atlas-find";
 import type { PickerPosition } from "./reference-picker";
 import { openBatchAssignment } from "./batch-assignment";
 import { openDecisionViews, type DecisionPosition } from "./decision-views";
+import type { DecisionPathScope } from "../assessment/decision-views";
 import { freezeAssessment } from "../assessment/output";
 import { BUILD } from "../build-info";
 import { LATEST_VERSION } from "../db/migrate";
@@ -1143,7 +1144,11 @@ export function createWorkspace(
         : change
           ? describeChange(repo, change, repo.listScenarioChanges(change.scenarioId))
           : "The selected record is hidden by the current scope or is no longer present.";
-    inspectorParked = false;
+    if (inspectorParked) {
+      setNavigationStatus(message);
+      syncSurface();
+      return;
+    }
     drawReading({ kind: "unavailable", origin: subject, message });
   }
 
@@ -1278,7 +1283,6 @@ export function createWorkspace(
         restoringOrigin = false;
         clearReader();
         projectedOrigin = null;
-        inspectorParked = false;
         editor.inspect(type, id);
         list.reveal(type);
         syncSurface();
@@ -1302,7 +1306,7 @@ export function createWorkspace(
         }
         if (!restoring) rememberReturn();
         clearReader();
-        inspectorParked = false;
+        if (!restoring) inspectorParked = false;
         projectedOrigin = node.data.origin;
         setNavigationStatus("");
         list.reveal(node.data.entity);
@@ -1467,7 +1471,8 @@ export function createWorkspace(
   }
   function showDecisionViews(previous?: DecisionPosition): void {
     try {
-      const mapState = surface === "map" ? map.assessmentView(false) : undefined;
+      const mapState = surface === "map" ? map.assessmentView(false, true) : undefined;
+      const pathScopes = new Map<string, DecisionPathScope>();
       const output = freezeAssessment(
         repo,
         {
@@ -1477,6 +1482,8 @@ export function createWorkspace(
           fileState: captureUnsaved() ? "Changes not saved to file" : "Saved",
         },
         mapState,
+        false,
+        pathScopes,
       );
       const owner = repo;
       const dialog = openDecisionViews(
@@ -1527,6 +1534,7 @@ export function createWorkspace(
         },
         previous,
         mapState?.scopeNotes,
+        pathScopes,
       );
       inspectionDialogs.add(dialog);
       dialog.addEventListener("close", () => inspectionDialogs.delete(dialog), { once: true });

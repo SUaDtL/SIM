@@ -119,8 +119,11 @@ relations show recorded provider, support, consumer, application, category and r
 Choosing Stay leaves the current task intact.
 
 To-Be and Compare inspectors retain their projected origin and are read-only.
-**Edit As-Is** reveals the real baseline service. Changing View or removing a planned
-origin closes stale projected inspection. Connection rows and map route segments open
+**Edit As-Is** reveals the real baseline service. Changing **View** keeps the inspector
+closed if you closed it. **Show selected record** reopens a selection that still exists
+in the new view. Selecting a record or choosing **Edit** also opens the inspector.
+Changing View or removing a planned origin can clear a selection that is no longer
+available. Connection rows and map route segments open
 the same connection inspector, including unresolved-route provenance.
 
 ## Ask a map question and capture it

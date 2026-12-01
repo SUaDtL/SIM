@@ -154,6 +154,11 @@ test("AC-AP-024 and AC-AP-027 scoped export and dependency drill-down use record
 });
 
 test("AC-AP-043 and AC-AP-049 reopen a saved issuance, accept a return and undo it", async ({ page }) => {
+  const reviewDownloads: string[] = [];
+  page.on("download", (download) => {
+    const name = download.suggestedFilename();
+    if (name.startsWith("SIM review ") && name.endsWith(".json")) reviewDownloads.push(name);
+  });
   const openReview = async () => {
     await openAssessmentMenu(page);
     await page.getByRole("button", { name: "Prepare owner review", exact: true }).click();
@@ -172,13 +177,16 @@ test("AC-AP-043 and AC-AP-049 reopen a saved issuance, accept a return and undo 
   dialog = await openReview();
   await dialog.getByRole("button", { name: /Download review for Platform/ }).click();
   await expect(dialog.getByRole("alert")).toContainText("reopen that saved file");
+  expect(reviewDownloads).toHaveLength(0);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
 
   await openDatasetFile(page, bytes, "aster-saved-review.sqlite");
   dialog = await openReview();
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: /Download review for Platform/ }).click();
-  const issued = JSON.parse(readFileSync(await (await download).path(), "utf8")) as {
+  const reviewDownload = await download;
+  expect(reviewDownloads).toEqual([reviewDownload.suggestedFilename()]);
+  const issued = JSON.parse(readFileSync(await reviewDownload.path(), "utf8")) as {
     review: { services: [{ id: string }] };
   };
   await dialog.getByRole("button", { name: "Close", exact: true }).click();

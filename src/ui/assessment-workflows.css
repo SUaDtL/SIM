@@ -52,6 +52,9 @@
 .reading-panel .workflow-list > li > :last-child {
   margin-bottom: 0;
 }
+.reading-panel .owner-review-services > li {
+  padding-block: 0;
+}
 .reading-panel .batch-choice {
   padding: 0.45rem 0.25rem;
   border-bottom: 1px solid var(--line);
